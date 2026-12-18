@@ -1,7 +1,7 @@
 // Gmail Sorter: labels inbox threads by category using Gmail search queries
 
 // Some test keywords/phrases/sites
-const RULES = [
+const DEFAULT_RULES = [
   { label: "Sorted/School", query: "from:(hunter.cuny.edu OR cuny.edu)" },
   {
     label: "Sorted/Jobs",
@@ -17,6 +17,7 @@ const RULES = [
 ];
 
 const DONE_LABEL = "SortedDone";
+const OTHER_LABEL = "Sorted/Other";
 const LOOKBACK = "newer_than:7d"; // last 7 days, can change
 const ARCHIVE_AFTER_LABEL = false; // archive after sorted, turn on if everything is good
 
@@ -26,6 +27,7 @@ function getOrCreateLabel_(name) {
 
 function sortInbox() {
   const done = getOrCreateLabel_(DONE_LABEL);
+  const other = getOrCreateLabel_(OTHER_LABEL);
 
   getRules().forEach((rule) => {
     const label = getOrCreateLabel_(rule.label);
@@ -34,9 +36,17 @@ function sortInbox() {
     if (threads.length === 0) return;
 
     label.addToThreads(threads);
+    other.removeFromThreads(threads);
     done.addToThreads(threads);
     if (ARCHIVE_AFTER_LABEL) GmailApp.moveThreadsToArchive(threads);
   });
+
+  const leftovers = GmailApp.search(
+    `in:inbox ${LOOKBACK} -label:${DONE_LABEL} -label:${OTHER_LABEL}`,
+    0,
+    100,
+  );
+  if (leftovers.length) other.addToThreads(leftovers);
 }
 
 function getRules() {
